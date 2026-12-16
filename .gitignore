@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter notebooks
+*.ipynb
+.ipynb_checkpoints/
+
+# Datasets and reconstructed data
+data/
+testingdata/
+reconstructed_data/
+interpersonal_relation_dataset/
+external_data/
+
+# Audit working files
+audit/
+
+# Model checkpoints (host production weights separately)
+*.pth
+*.pt
+*.ckpt
+
+# Unused experimental models
+experiments/vgg16_baseline/
+
+# Exclude experimental model files, but keep YuNet
+models/*
+!models/face_detection/
+models/face_detection/*
+!models/face_detection/face_detection_yunet_2023mar.onnx
+
+# Exclude generated prediction-level data
+experiments/model_comparison/test_predictions.csv
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+.DS_Store
+Thumbs.db
+xaa
+
+# Internal backend review files
+backend/main_backup.py
+backend/main_review.py

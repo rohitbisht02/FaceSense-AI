@@ -1,0 +1,7 @@
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+opencv-python==5.1.0.95
+numpy==2.5.4
+Pillow==13.0.0
+
+huggingface_hub==2.7.0

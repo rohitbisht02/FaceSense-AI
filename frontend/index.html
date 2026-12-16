@@ -1,0 +1,622 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceSense AI | Emotion Playground</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+:root {
+    --bg:#17132d; --panel:#241e42; --purple:#9b7bff;
+    --pink:#ff83b5; --text:#fff8ff; --muted:#b9b0d2;
+}
+
+* { box-sizing:border-box; }
+
+body {
+    margin:0; min-height:100vh;
+    background:radial-gradient(circle at 10% 10%,#493477 0,transparent 32%),
+    radial-gradient(circle at 90% 85%,#422653 0,transparent 30%),var(--bg);
+    color:var(--text); font-family:'Nunito',sans-serif;
+}
+
+.container { max-width:1250px; margin:auto; padding:30px 24px; }
+
+header { display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; }
+.brand { font-size:27px; font-weight:900; letter-spacing:-1px; }
+.brand span { color:var(--pink); }
+
+.status {
+    background:#243d3a; color:#79f4c0; border:1px solid #367c68;
+    padding:8px 15px; border-radius:30px; font-weight:800; font-size:13px;
+}
+
+.intro { margin-bottom:25px; }
+.intro h1 { font-size:clamp(28px,5vw,43px); margin:0; font-weight:900; }
+.intro p { color:var(--muted); margin-top:7px; }
+
+.dashboard { display:grid; grid-template-columns:1.3fr .9fr; gap:22px; }
+
+.card {
+    background:rgba(36,30,66,.92); border:1px solid #443865;
+    border-radius:25px; padding:23px; box-shadow:0 15px 40px #08051655;
+}
+
+.card h2 { font-size:19px; margin:0 0 18px; font-weight:900; }
+
+.camera-box {
+    background:#100d20; border:2px dashed #68578e;
+    border-radius:19px; aspect-ratio:4/3; display:flex;
+    align-items:center; justify-content:center; overflow:hidden; position:relative;
+}
+
+video, #uploadedImage {
+    width:100%; height:100%; object-fit:contain; display:none;
+}
+
+video { transform:scaleX(-1); }
+
+#faceOverlay {
+    position:absolute; inset:0; width:100%; height:100%;
+    pointer-events:none;
+}
+
+.camera-placeholder { text-align:center; padding:20px; }
+.camera-placeholder .emoji { font-size:65px; }
+.camera-placeholder p { color:var(--muted); }
+
+.camera-controls { display:flex; gap:12px; margin-top:17px; flex-wrap:wrap; }
+
+button {
+    border:0; border-radius:14px; padding:12px 20px;
+    font-family:inherit; font-weight:900; cursor:pointer; transition:.2s;
+}
+button:hover { transform:translateY(-2px); }
+
+.primary { background:linear-gradient(120deg,#a17cff,#ed81ca); color:#211337; }
+.secondary { background:#393052; color:white; }
+
+.upload-label {
+    display:inline-block; background:#393052; color:white;
+    padding:12px 20px; border-radius:14px; font-weight:900; cursor:pointer;
+}
+.upload-label:hover { background:#51416f; }
+
+#imageInput { display:none; }
+
+.result {
+    text-align:center; background:linear-gradient(145deg,#382b60,#292044);
+    border-radius:20px; padding:23px 15px; margin-bottom:20px;
+}
+
+.result-emoji { font-size:85px; animation:float 3s ease-in-out infinite; }
+.result h3 { font-size:27px; margin:5px 0; font-weight:900; }
+.confidence { color:#c9bce9; font-weight:700; }
+
+@keyframes float {
+    0%,100% { transform:translateY(0); }
+    50% { transform:translateY(-8px); }
+}
+
+.emotion-row { display:flex; align-items:center; gap:10px; margin:14px 0; }
+.emotion-name { width:105px; font-size:13px; font-weight:800; }
+.bar { height:10px; flex:1; background:#151126; border-radius:20px; overflow:hidden; }
+.bar-fill { height:100%; width:0; border-radius:20px; transition:width .3s; }
+.percentage { width:53px; text-align:right; font-size:12px; font-weight:800; }
+
+.metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:20px; }
+.metric { background:#17132d; border-radius:14px; padding:13px; }
+.metric strong { display:block; font-size:21px; }
+.metric span { color:var(--muted); font-size:12px; }
+
+footer { text-align:center; color:#82789e; margin-top:30px; font-size:13px; }
+
+@media(max-width:850px) {
+    .dashboard { grid-template-columns:1fr; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div class="brand">FaceSense <span>AI ✨</span></div>
+    <div class="status" id="status">● SYSTEM READY</div>
+</header>
+
+<section class="intro">
+    <h1>Welcome to your Emotion Playground! 🎨</h1>
+    <p>Let's see what your facial expressions reveal.</p>
+</section>
+
+<main class="dashboard">
+
+<section class="card">
+    <h2>📸 FaceSense Studio</h2>
+
+    <div class="camera-box" id="cameraBox">
+
+        <video id="video" autoplay playsinline muted></video>
+        <img id="uploadedImage" alt="Uploaded image preview">
+        <canvas id="faceOverlay"></canvas>
+
+        <div class="camera-placeholder" id="placeholder">
+            <div class="emoji">📷</div>
+            <h3>Ready for your close-up?</h3>
+            <p>Start your camera or upload a photograph.</p>
+        </div>
+    </div>
+
+    <div class="camera-controls">
+        <button class="primary" id="startBtn">🚀 Start Camera</button>
+        <button class="secondary" id="stopBtn">⏹ Stop Camera</button>
+        <label class="upload-label" for="imageInput">📁 Upload Image</label>
+        <input type="file" id="imageInput" accept="image/jpeg,image/png">
+    </div>
+    <div class="camera-controls">
+        <button class="secondary" id="clearBtn">✖ Clear Image</button>
+    </div>
+</section>
+
+<section class="card">
+    <h2>🎭 Emotion Detector</h2>
+
+    <div class="result">
+        <div class="result-emoji" id="emotionEmoji">🤔</div>
+        <h3 id="emotionName">Waiting...</h3>
+        <div class="confidence" id="confidence">No prediction yet</div>
+    </div>
+
+    <h2>🌈 Emotion Breakdown</h2>
+    <div id="emotionBars"></div>
+
+    <div class="metrics">
+        <div class="metric">
+            <strong id="fps">--</strong>
+            <span>Capture FPS</span>
+        </div>
+        <div class="metric">
+            <strong id="latency">--</strong>
+            <span>Inference latency</span>
+        </div>
+    </div>
+</section>
+
+</main>
+
+<footer>FaceSense AI · Powered by ResNet50, YuNet & PyTorch 💜</footer>
+
+</div>
+
+<script>
+const API_URL = "http://localhost:8000/predict";
+
+const video = document.getElementById("video");
+const placeholder = document.getElementById("placeholder");
+const uploadedImage = document.getElementById("uploadedImage");
+const overlay = document.getElementById("faceOverlay");
+const overlayContext = overlay.getContext("2d");
+
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const clearBtn = document.getElementById("clearBtn");
+const imageInput = document.getElementById("imageInput");
+const statusText = document.getElementById("status");
+
+const emotionEmoji = {
+    angry:"😠",
+    fear:"😨",
+    happy:"😄",
+    neutral:"😐",
+    sad:"😢",
+    surprise:"😲"
+};
+
+const emotionColors = {
+    angry:"#ff7777",
+    fear:"#b99aff",
+    happy:"#ffd36e",
+    neutral:"#9bd9ff",
+    sad:"#78aaff",
+    surprise:"#ff91d0"
+};
+
+const emotions = Object.keys(emotionEmoji);
+const barsContainer = document.getElementById("emotionBars");
+
+emotions.forEach(emotion => {
+    barsContainer.innerHTML += `
+        <div class="emotion-row">
+            <div class="emotion-name">${emotionEmoji[emotion]} ${emotion}</div>
+            <div class="bar">
+                <div class="bar-fill" id="bar-${emotion}"
+                     style="background:${emotionColors[emotion]}"></div>
+            </div>
+            <div class="percentage" id="percent-${emotion}">0%</div>
+        </div>`;
+});
+
+let cameraStream = null;
+let captureInterval = null;
+let isPredicting = false;
+let frameCount = 0;
+let fpsStart = performance.now();
+let currentMode = "none";
+let currentObjectURL = null;
+
+const canvas = document.createElement("canvas");
+const context = canvas.getContext("2d");
+
+function resetBars() {
+    emotions.forEach(name => {
+        document.getElementById(`bar-${name}`).style.width = "0%";
+        document.getElementById(`percent-${name}`).textContent = "0%";
+    });
+}
+
+function showNoFace(message = "No face detected") {
+    document.getElementById("emotionEmoji").textContent = "🔍";
+    document.getElementById("emotionName").textContent = message;
+    document.getElementById("confidence").textContent =
+        "Try a clearer, front-facing image with good lighting.";
+    resetBars();
+    clearOverlay();
+}
+
+function updatePrediction(data) {
+    if (!data.face_detected) {
+        showNoFace();
+        return;
+    }
+
+    // Keep only the six supported display categories.
+    const filteredProbabilities = {};
+
+    emotions.forEach(name => {
+        filteredProbabilities[name] =
+            Number(data.probabilities[name]) || 0;
+    });
+
+    // Renormalize the six probabilities to total 100%.
+    const total = Object.values(filteredProbabilities)
+        .reduce((sum, value) => sum + value, 0);
+
+    if (total <= 0) {
+        showNoFace("Unable to classify expression");
+        return;
+    }
+
+    const normalizedProbabilities = {};
+
+    emotions.forEach(name => {
+        normalizedProbabilities[name] =
+            (filteredProbabilities[name] / total) * 100;
+    });
+
+    // Select the highest probability among the six categories.
+    const predictedEmotion = emotions.reduce((best, current) =>
+        normalizedProbabilities[current] >
+        normalizedProbabilities[best] ? current : best
+    );
+
+    const confidence = normalizedProbabilities[predictedEmotion];
+
+    document.getElementById("emotionEmoji").textContent =
+        emotionEmoji[predictedEmotion];
+
+    document.getElementById("emotionName").textContent =
+        predictedEmotion.charAt(0).toUpperCase() +
+        predictedEmotion.slice(1);
+
+    document.getElementById("confidence").textContent =
+        `${confidence.toFixed(2)}% confidence`;
+
+    emotions.forEach(name => {
+        const probability = normalizedProbabilities[name];
+
+        document.getElementById(`bar-${name}`).style.width =
+            `${probability}%`;
+
+        document.getElementById(`percent-${name}`).textContent =
+            `${probability.toFixed(1)}%`;
+    });
+
+    drawBoundingBox(data);
+}
+
+function clearOverlay() {
+    overlayContext.clearRect(0, 0, overlay.width, overlay.height);
+}
+
+function drawBoundingBox(data) {
+    const box = data.bounding_box;
+    if (!box) {
+        clearOverlay();
+        return;
+    }
+
+    const bounds = document.getElementById("cameraBox").getBoundingClientRect();
+    const displayWidth = bounds.width;
+    const displayHeight = bounds.height;
+
+    overlay.width = Math.round(displayWidth * devicePixelRatio);
+    overlay.height = Math.round(displayHeight * devicePixelRatio);
+
+    overlayContext.setTransform(
+        devicePixelRatio, 0, 0, devicePixelRatio, 0, 0
+    );
+
+    clearOverlay();
+
+    const sourceWidth = data.image_width;
+    const sourceHeight = data.image_height;
+
+    let scale, offsetX, offsetY;
+
+    if (currentMode === "camera") {
+        // Camera preview uses mirrored video with object-fit: cover.
+        scale = Math.max(
+            displayWidth / sourceWidth,
+            displayHeight / sourceHeight
+        );
+        offsetX = (displayWidth - sourceWidth * scale) / 2;
+        offsetY = (displayHeight - sourceHeight * scale) / 2;
+    } else {
+        // Uploaded image uses object-fit: contain.
+        scale = Math.min(
+            displayWidth / sourceWidth,
+            displayHeight / sourceHeight
+        );
+        offsetX = (displayWidth - sourceWidth * scale) / 2;
+        offsetY = (displayHeight - sourceHeight * scale) / 2;
+    }
+
+    let x = box.x * scale + offsetX;
+    const y = box.y * scale + offsetY;
+    const w = box.width * scale;
+    const h = box.height * scale;
+
+    // Webcam image was mirrored before sending to the backend.
+    if (currentMode === "camera") {
+        x = displayWidth - x - w;
+    }
+
+    overlayContext.strokeStyle = "#79f4c0";
+    overlayContext.lineWidth = 3;
+    overlayContext.shadowColor = "#79f4c0";
+    overlayContext.shadowBlur = 10;
+    overlayContext.strokeRect(x, y, w, h);
+    overlayContext.shadowBlur = 0;
+
+    overlayContext.fillStyle = "#79f4c0";
+    overlayContext.font = "bold 13px Nunito";
+    overlayContext.fillText("FACE DETECTED", x, Math.max(16, y - 8));
+}
+
+async function sendImage(blob) {
+    const startTime = performance.now();
+
+    const response = await fetch(API_URL, {
+        method:"POST",
+        headers:{"Content-Type":"image/jpeg"},
+        body:blob
+    });
+
+    if (!response.ok) {
+        throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    updatePrediction(data);
+
+    document.getElementById("latency").textContent =
+        `${(performance.now() - startTime).toFixed(0)} ms`;
+
+    return data;
+}
+
+async function predictFrame() {
+    if (!cameraStream || isPredicting || video.readyState < 2) return;
+
+    isPredicting = true;
+
+    try {
+        canvas.width = 320;
+        canvas.height = 240;
+
+        context.save();
+        context.translate(canvas.width, 0);
+        context.scale(-1, 1);
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        context.restore();
+
+        const blob = await new Promise(resolve =>
+            canvas.toBlob(resolve, "image/jpeg", 0.85)
+        );
+
+        if (!blob) throw new Error("Camera capture failed");
+
+        await sendImage(blob);
+
+        frameCount++;
+        const elapsed = performance.now() - fpsStart;
+
+        if (elapsed >= 1000) {
+            document.getElementById("fps").textContent =
+                (frameCount * 1000 / elapsed).toFixed(1);
+
+            frameCount = 0;
+            fpsStart = performance.now();
+        }
+
+        statusText.textContent = "● LIVE DETECTION";
+
+    } catch (error) {
+        console.error(error);
+        statusText.textContent = "● API ERROR";
+    } finally {
+        isPredicting = false;
+    }
+}
+
+async function startCamera() {
+    try {
+        clearCurrentImage();
+        statusText.textContent = "● CONNECTING";
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video:{
+                width:{ideal:640},
+                height:{ideal:480},
+                facingMode:"user"
+            },
+            audio:false
+        });
+
+        currentMode = "camera";
+        video.srcObject = cameraStream;
+        video.style.display = "block";
+        placeholder.style.display = "none";
+
+        await video.play();
+
+        fpsStart = performance.now();
+        frameCount = 0;
+
+        captureInterval = setInterval(predictFrame, 300);
+        statusText.textContent = "● CAMERA READY";
+
+    } catch (error) {
+        console.error(error);
+        statusText.textContent = "● CAMERA ERROR";
+        alert("Could not access your camera. Check Chrome permissions.");
+    }
+}
+
+function stopCamera() {
+    if (captureInterval) {
+        clearInterval(captureInterval);
+        captureInterval = null;
+    }
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    video.srcObject = null;
+    video.style.display = "none";
+
+    if (currentMode === "camera") {
+        currentMode = "none";
+        placeholder.style.display = "block";
+        clearOverlay();
+    }
+
+    isPredicting = false;
+
+    document.getElementById("fps").textContent = "--";
+    document.getElementById("latency").textContent = "--";
+
+    statusText.textContent = "● SYSTEM READY";
+}
+
+function clearCurrentImage() {
+    if (currentObjectURL) {
+        URL.revokeObjectURL(currentObjectURL);
+        currentObjectURL = null;
+    }
+
+    uploadedImage.removeAttribute("src");
+    uploadedImage.style.display = "none";
+    clearOverlay();
+}
+
+async function uploadImage(file) {
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+        alert("Please select a JPG, JPEG or PNG image.");
+        imageInput.value = "";
+        return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        alert("Image must be smaller than 10 MB.");
+        imageInput.value = "";
+        return;
+    }
+
+    stopCamera();
+    clearCurrentImage();
+
+    currentMode = "upload";
+    statusText.textContent = "● ANALYSING IMAGE";
+
+    currentObjectURL = URL.createObjectURL(file);
+    uploadedImage.src = currentObjectURL;
+    uploadedImage.style.display = "block";
+    placeholder.style.display = "none";
+
+    try {
+        await uploadedImage.decode();
+
+        const blob = await new Promise(resolve =>
+            canvas.toBlob(resolve)
+        );
+
+        // Send original image bytes, not the preview canvas.
+        const data = await sendImage(file);
+
+        statusText.textContent = data.face_detected
+            ? "● IMAGE ANALYSED"
+            : "● NO FACE FOUND";
+
+    } catch (error) {
+        console.error("Upload error:", error);
+        statusText.textContent = "● UPLOAD ERROR";
+        showNoFace("Analysis failed");
+    }
+
+    imageInput.value = "";
+}
+
+function clearEverything() {
+    stopCamera();
+    clearCurrentImage();
+
+    currentMode = "none";
+    placeholder.style.display = "block";
+
+    document.getElementById("emotionEmoji").textContent = "🤔";
+    document.getElementById("emotionName").textContent = "Waiting...";
+    document.getElementById("confidence").textContent = "No prediction yet";
+
+    resetBars();
+
+    document.getElementById("fps").textContent = "--";
+    document.getElementById("latency").textContent = "--";
+}
+
+startBtn.addEventListener("click", startCamera);
+stopBtn.addEventListener("click", stopCamera);
+clearBtn.addEventListener("click", clearEverything);
+
+imageInput.addEventListener("change", event => {
+    uploadImage(event.target.files[0]);
+});
+
+window.addEventListener("beforeunload", stopCamera);
+window.addEventListener("resize", () => {
+    // The next camera prediction redraws the box.
+    clearOverlay();
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+    "model": "ResNet50",
+    "pretrained_weights": "IMAGENET1K_V2",
+    "num_classes": 7,
+    "image_size": 224,
+    "batch_size": 16,
+    "max_epochs": 20,
+    "backbone_lr": 1e-05,
+    "classifier_lr": 0.0001,
+    "optimizer": "AdamW",
+    "weight_decay": 0.0001,
+    "loss": "CrossEntropyLoss",
+    "seed": 42,
+    "selection_metric": "validation_macro_f1",
+    "early_stopping_patience": 5
+}
