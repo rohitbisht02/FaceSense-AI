@@ -53,3 +53,7 @@ xaa
 # Internal backend review files
 backend/main_backup.py
 backend/main_review.py
+
+# Original screenshots (organized copies are kept in screenshots/)
+/FaceSense Studio.png
+/test_*.png
